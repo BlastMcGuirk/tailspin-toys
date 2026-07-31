@@ -24,6 +24,45 @@ test.describe('Game Listing and Navigation', () => {
     });
   });
 
+  test('should filter games by category and publisher together', async ({ page }) => {
+    await test.step('Navigate to homepage and capture the first game metadata', async () => {
+      await page.goto('/');
+      await expect(page.getByTestId('games-grid')).toBeVisible();
+      await expect(page.getByTestId('games-filter-form')).toBeVisible();
+    });
+
+    const firstCard = page.getByTestId('game-card').first();
+    const selectedCategory = (await firstCard.getByTestId('game-category').innerText()).trim();
+    const selectedPublisher = (await firstCard.getByTestId('game-publisher').innerText()).trim();
+
+    await test.step('Apply publisher and category filters', async () => {
+      await page.getByTestId('publisher-filter').selectOption({ label: selectedPublisher });
+      await page.getByRole('checkbox', { name: selectedCategory, exact: true }).check();
+      await expect(page.getByTestId('filter-results-status')).toContainText('Showing');
+    });
+
+    await test.step('Verify visible cards satisfy both filters', async () => {
+      const visibleCards = page.locator('[data-testid="game-card"]:not(.hidden)');
+      await expect(visibleCards.first()).toBeVisible();
+      const visibleCount = await visibleCards.count();
+      expect(visibleCount).toBeGreaterThan(0);
+
+      for (let i = 0; i < visibleCount; i++) {
+        await expect(visibleCards.nth(i).getByTestId('game-category')).toHaveText(selectedCategory);
+        await expect(visibleCards.nth(i).getByTestId('game-publisher')).toHaveText(selectedPublisher);
+      }
+    });
+
+    await test.step('Reset filters and show all games again', async () => {
+      const allCardsCount = await page.getByTestId('game-card').count();
+      await page.getByTestId('reset-filters-button').click();
+
+      const visibleCards = page.locator('[data-testid="game-card"]:not(.hidden)');
+      await expect(visibleCards).toHaveCount(allCardsCount);
+      await expect(page.getByTestId('filter-results-status')).toContainText(`Showing all ${allCardsCount} games.`);
+    });
+  });
+
   test('should navigate to correct game details page when clicking on a game', async ({ page }) => {
     let gameId: string | null;
     let gameTitle: string | null;
